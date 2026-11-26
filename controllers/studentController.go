@@ -175,19 +175,46 @@ func GetEnrolledCourses(handler database.Handler) gin.HandlerFunc {
 	}
 }
 
-// GetStudentSessions returns all sessions that a student can view
+// GetStudentSessions returns sessions for a student (filtered by enrolled courses when student_id is provided)
 func GetStudentSessions(handler database.Handler) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var sessions []models.Session
 
-		// Get all sessions with preloaded teacher and course data
-		if err := handler.DB.Preload("Teacher").Preload("Course").Find(&sessions).Error; err != nil {
+		studentIDParam := ctx.Query("student_id")
+		if studentIDParam == "" {
+			studentIDParam = ctx.Query("studentId")
+		}
+
+		query := handler.DB.Preload("Teacher").Preload("Course")
+
+		if studentIDParam != "" {
+			var enrollments []models.Enrollment
+			if err := handler.DB.Where("student_id = ?", studentIDParam).Find(&enrollments).Error; err != nil {
+				ctx.JSON(500, gin.H{"error": "Failed to fetch student enrollments"})
+				return
+			}
+
+			if len(enrollments) == 0 {
+				ctx.JSON(200, []gin.H{})
+				return
+			}
+
+			courseIDs := make([]uint, 0, len(enrollments))
+			for _, e := range enrollments {
+				courseIDs = append(courseIDs, e.CourseID)
+			}
+
+			query = query.Where("course_id IN ?", courseIDs)
+		}
+
+		// Get sessions with preloaded teacher and course data
+		if err := query.Find(&sessions).Error; err != nil {
 			ctx.JSON(500, gin.H{"error": "Failed to fetch sessions"})
 			return
 		}
 
 		// Transform sessions to include teacher and course names
-		var response []gin.H
+		response := make([]gin.H, 0, len(sessions))
 		for _, session := range sessions {
 			status := session.Status
 			if !session.EndTime.IsZero() && time.Now().After(session.EndTime) && status != "ongoing" && status != "live" {
