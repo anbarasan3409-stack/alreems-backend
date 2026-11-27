@@ -91,29 +91,92 @@ func StudentSelfMarkAttendance(handler database.Handler) gin.HandlerFunc {
 			return
 		}
 
+		now := time.Now()
 		attDate := session.StartTime
 		if attDate.IsZero() {
-			attDate = time.Now()
+			attDate = now
+		}
+
+		var existing models.Attendance
+		err := handler.DB.Where("session_id = ? AND student_id = ?", req.SessionID, req.StudentID).First(&existing).Error
+		if err == nil {
+			// Student rejoined or re-marked: preserve first JoinedAt, clear LeftAt, update UpdatedAt for segment timing
+			if existing.JoinedAt == nil {
+				existing.JoinedAt = &now
+			}
+			existing.Status = "present"
+			existing.LeftAt = nil
+			if saveErr := handler.DB.Save(&existing).Error; saveErr != nil {
+				ctx.JSON(500, gin.H{"error": "Failed to update attendance: " + saveErr.Error()})
+				return
+			}
+			ctx.JSON(200, gin.H{"message": "Attendance recorded successfully", "attendance": existing})
+			return
 		}
 
 		attendance := models.Attendance{
-			SessionID: req.SessionID,
-			StudentID: req.StudentID,
-			Status:    "present",
-			Date:      attDate,
+			SessionID:       req.SessionID,
+			StudentID:       req.StudentID,
+			Status:          "present",
+			Date:            attDate,
+			JoinedAt:        &now,
+			DurationSeconds: 0,
 		}
 
-		err := handler.DB.Clauses(clause.OnConflict{
+		if err := handler.DB.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "session_id"}, {Name: "student_id"}},
-			DoUpdates: clause.AssignmentColumns([]string{"status", "updated_at"}),
-		}).Create(&attendance).Error
-
-		if err != nil {
+			DoUpdates: clause.AssignmentColumns([]string{"status", "left_at", "updated_at"}),
+		}).Create(&attendance).Error; err != nil {
 			ctx.JSON(500, gin.H{"error": "Failed to mark attendance: " + err.Error()})
 			return
 		}
 
-		ctx.JSON(200, gin.H{"message": "Attendance recorded successfully"})
+		ctx.JSON(200, gin.H{"message": "Attendance recorded successfully", "attendance": attendance})
+	}
+}
+
+// StudentLeaveAttendance records left_at and accumulates total time spent when a student leaves a session
+func StudentLeaveAttendance(handler database.Handler) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		var req struct {
+			SessionID uint `json:"session_id" binding:"required"`
+			StudentID uint `json:"student_id" binding:"required"`
+		}
+		if err := ctx.ShouldBindJSON(&req); err != nil {
+			ctx.JSON(400, gin.H{"error": "Invalid request: " + err.Error()})
+			return
+		}
+
+		var attendance models.Attendance
+		if err := handler.DB.Where("session_id = ? AND student_id = ?", req.SessionID, req.StudentID).First(&attendance).Error; err != nil {
+			ctx.JSON(404, gin.H{"error": "Attendance record not found"})
+			return
+		}
+
+		now := time.Now()
+		var segmentStart time.Time
+		if attendance.DurationSeconds > 0 && !attendance.UpdatedAt.IsZero() {
+			segmentStart = attendance.UpdatedAt
+		} else if attendance.JoinedAt != nil {
+			segmentStart = *attendance.JoinedAt
+		} else if !attendance.CreatedAt.IsZero() {
+			segmentStart = attendance.CreatedAt
+		} else {
+			segmentStart = now
+		}
+
+		elapsed := int64(now.Sub(segmentStart).Seconds())
+		if elapsed > 0 {
+			attendance.DurationSeconds += elapsed
+		}
+		attendance.LeftAt = &now
+
+		if err := handler.DB.Save(&attendance).Error; err != nil {
+			ctx.JSON(500, gin.H{"error": "Failed to record leave time: " + err.Error()})
+			return
+		}
+
+		ctx.JSON(200, gin.H{"message": "Leave time recorded successfully", "attendance": attendance})
 	}
 }
 

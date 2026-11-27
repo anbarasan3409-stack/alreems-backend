@@ -39,6 +39,7 @@ func StudentRoutes(router *gin.Engine, handler database.Handler) {
 	// Attendance route
 	studentPublicGroup.GET("/:id/attendance", controllers.GetStudentAttendance(handler))
 	studentPublicGroup.POST("/attendance/mark", controllers.StudentSelfMarkAttendance(handler))
+	studentPublicGroup.POST("/attendance/leave", controllers.StudentLeaveAttendance(handler))
 
 	// Materials
 	studentPublicGroup.GET("/courses/:courseId/materials", controllers.GetMaterialsByCourse(handler))
