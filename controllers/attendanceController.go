@@ -180,6 +180,37 @@ func StudentLeaveAttendance(handler database.Handler) gin.HandlerFunc {
 	}
 }
 
+// ConcludeSessionAttendances closes all active attendance records (where left_at IS NULL)
+// for a session when the instructor ends or leaves the session.
+func ConcludeSessionAttendances(handler database.Handler, sessionID uint) {
+	var openAttendances []models.Attendance
+	if err := handler.DB.Where("session_id = ? AND left_at IS NULL", sessionID).Find(&openAttendances).Error; err != nil {
+		return
+	}
+
+	now := time.Now()
+	for i := range openAttendances {
+		att := &openAttendances[i]
+		var segmentStart time.Time
+		if att.DurationSeconds > 0 && !att.UpdatedAt.IsZero() {
+			segmentStart = att.UpdatedAt
+		} else if att.JoinedAt != nil {
+			segmentStart = *att.JoinedAt
+		} else if !att.CreatedAt.IsZero() {
+			segmentStart = att.CreatedAt
+		} else {
+			segmentStart = now
+		}
+
+		elapsed := int64(now.Sub(segmentStart).Seconds())
+		if elapsed > 0 {
+			att.DurationSeconds += elapsed
+		}
+		att.LeftAt = &now
+		_ = handler.DB.Save(att).Error
+	}
+}
+
 func GetSessionAttendance(handler database.Handler) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		sessionID := ctx.Param("sessionId")

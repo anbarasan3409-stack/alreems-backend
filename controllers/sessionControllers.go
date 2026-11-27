@@ -433,6 +433,11 @@ func UpdateTeacherSession(handler database.Handler) gin.HandlerFunc {
 			return
 		}
 
+		// When instructor ends/completes the session, conclude all open student attendance records
+		if session.Status == "completed" || session.Status == "cancelled" {
+			ConcludeSessionAttendances(handler, session.ID)
+		}
+
 		// Return the updated session with preloaded data
 		handler.DB.Preload("Teacher").Preload("Course").First(&session, session.ID)
 

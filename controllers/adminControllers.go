@@ -1572,6 +1572,10 @@ func UpdateSession(handler database.Handler) gin.HandlerFunc {
 			return
 		}
 
+		if session.Status == "completed" || session.Status == "cancelled" {
+			ConcludeSessionAttendances(handler, session.ID)
+		}
+
 		// Load updated session with relationships
 		if err := handler.DB.Preload("Teacher").Preload("Course").Where("id = ?", session.ID).First(&session).Error; err != nil {
 			ctx.JSON(500, gin.H{"error": "Failed to load updated session"})
