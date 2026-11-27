@@ -7,10 +7,10 @@ import (
 )
 
 type Attendance struct {
-	ID        uint           `json:"id" gorm:"primaryKey"`
-	SessionID uint           `json:"session_id" gorm:"not null;uniqueIndex:idx_session_student"`
-	Session   Session        `json:"-" gorm:"foreignKey:SessionID"`
-	StudentID uint           `json:"student_id" gorm:"not null;uniqueIndex:idx_session_student"`
+	ID              uint           `json:"id" gorm:"primaryKey"`
+	SessionID       uint           `json:"session_id" gorm:"not null;uniqueIndex:idx_session_student"`
+	Session         *Session       `json:"session,omitempty" gorm:"foreignKey:SessionID"`
+	StudentID       uint           `json:"student_id" gorm:"not null;uniqueIndex:idx_session_student"`
 	Student   Student        `json:"student" gorm:"foreignKey:StudentID"`
 	Status          string         `json:"status" gorm:"not null;default:'absent'"` // present, absent, late
 	MarkedBy        *uint          `json:"marked_by"` // Teacher or Admin who marked it

@@ -194,6 +194,37 @@ func GetSessionAttendance(handler database.Handler) gin.HandlerFunc {
 	}
 }
 
+// GetCourseAttendance returns all attendance records and session count for a course
+func GetCourseAttendance(handler database.Handler) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		courseID := ctx.Param("courseId")
+
+		var sessions []models.Session
+		if err := handler.DB.Where("course_id = ?", courseID).Find(&sessions).Error; err != nil {
+			ctx.JSON(500, gin.H{"error": "Failed to fetch course sessions"})
+			return
+		}
+
+		sessionIDs := make([]uint, 0, len(sessions))
+		for _, s := range sessions {
+			sessionIDs = append(sessionIDs, s.ID)
+		}
+
+		attendances := make([]models.Attendance, 0)
+		if len(sessionIDs) > 0 {
+			if err := handler.DB.Preload("Student").Preload("Session").Where("session_id IN ?", sessionIDs).Order("date desc").Find(&attendances).Error; err != nil {
+				ctx.JSON(500, gin.H{"error": "Failed to fetch course attendance"})
+				return
+			}
+		}
+
+		ctx.JSON(200, gin.H{
+			"total_sessions": len(sessions),
+			"attendances":    attendances,
+		})
+	}
+}
+
 func GetStudentAttendance(handler database.Handler) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		studentID := ctx.Param("studentId")

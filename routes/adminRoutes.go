@@ -90,6 +90,7 @@ func AdminRoutes(router *gin.Engine, handler database.Handler) {
 	adminGroup.POST("/attendance", controllers.MarkAttendance(handler))
 	adminGroup.GET("/attendance/session/:sessionId", controllers.GetSessionAttendance(handler))
 	adminGroup.GET("/attendance/student/:studentId", controllers.GetStudentAttendance(handler))
+	adminGroup.GET("/attendance/course/:courseId", controllers.GetCourseAttendance(handler))
 
 	// Recording routes
 	adminGroup.POST("/sessions/:id/recording/start", controllers.StartSessionRecording(handler))
