@@ -24,6 +24,10 @@ func StudentRoutes(router *gin.Engine, handler database.Handler) {
 	// Add profile update for logged-in student
 	studentGroup.PUT("/profile", controllers.UpdateLoggedInStudentProfile(handler))
 
+	// Materials (authenticated & enrolled students only)
+	studentGroup.GET("/courses/:courseId/materials", controllers.GetStudentCourseMaterials(handler))
+	studentGroup.GET("/materials/:id/download", controllers.DownloadStudentMaterial(handler))
+
 	// Public student data routes (by ID)
 	studentPublicGroup := router.Group("/api/students")
 	studentPublicGroup.GET("/:id", controllers.GetStudentByID(handler))
@@ -40,9 +44,6 @@ func StudentRoutes(router *gin.Engine, handler database.Handler) {
 	studentPublicGroup.GET("/:id/attendance", controllers.GetStudentAttendance(handler))
 	studentPublicGroup.POST("/attendance/mark", controllers.StudentSelfMarkAttendance(handler))
 	studentPublicGroup.POST("/attendance/leave", controllers.StudentLeaveAttendance(handler))
-
-	// Materials
-	studentPublicGroup.GET("/courses/:courseId/materials", controllers.GetMaterialsByCourse(handler))
 
 	// Assignments
 	studentPublicGroup.GET("/courses/:courseId/assignments", controllers.GetAssignmentsByCourse(handler))

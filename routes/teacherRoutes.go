@@ -41,6 +41,7 @@ func TeacherRoutes(router *gin.Engine, handler database.Handler) {
 	// Material routes
 	teacherGroup.POST("/materials", controllers.CreateMaterial(handler))
 	teacherGroup.GET("/courses/:courseId/materials", controllers.GetMaterialsByCourse(handler))
+	teacherGroup.GET("/materials/:id/download", controllers.DownloadTeacherMaterial(handler))
 	teacherGroup.DELETE("/materials/:id", controllers.DeleteMaterial(handler))
 
 	// Assignment routes
